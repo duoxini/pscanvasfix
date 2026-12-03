@@ -34,6 +34,7 @@ import com.color.pscanvasfix.feature.PanoramaFeature;
 import com.color.pscanvasfix.feature.PinchGestureFeature;
 import com.color.pscanvasfix.feature.SplitBarFeature;
 import com.color.pscanvasfix.feature.resize.SavedSplitLayoutFeature;
+import com.color.pscanvasfix.feature.resize.TrimTwoTaskResizeFeature;
 import com.color.pscanvasfix.runtime.HookRegistry;
 import com.color.pscanvasfix.runtime.AndroidLogSink;
 import com.color.pscanvasfix.runtime.InstanceStateKeys;
@@ -117,6 +118,7 @@ public final class PsCanvasHooks {
                 CONTAINER_ACTIVITY, "onCreate", CONTAINER_VIEW, "e3", "R");
         SplitBarFeature.declareHooks(hookRegistry);
         SavedSplitLayoutFeature.declareHooks(hookRegistry);
+        TrimTwoTaskResizeFeature.declareHooks(hookRegistry);
         activeHookRegistry = hookRegistry;
         String apkPath = lpparam.appInfo == null ? null : lpparam.appInfo.sourceDir;
 
@@ -318,6 +320,11 @@ public final class PsCanvasHooks {
                 featureManager.isEnabled(FeatureManager.Feature.ADJUSTABLE_WINDOW_SIZE),
                 panoramaActiveMethod, threeTaskResize.resizeFocusMethods,
                 threeTaskResize.threeTaskResizeCanAlignThreshold);
+
+        TrimTwoTaskResizeFeature.install(lpparam, hookRuntime, hookRegistry, reflectionAccess,
+                symbols.role(PsCanvasSymbols.Role.TWO_TASK_RESIZE_COMPAT),
+                featureManager.isEnabled(FeatureManager.Feature.ADJUSTABLE_WINDOW_SIZE),
+                panoramaManager.available() ? panoramaManager.panoramaActiveMethod : null);
 
         logHookRegistrySnapshot(hookRegistry);
         PsCanvasLog.i("install: capability-driven install complete;"

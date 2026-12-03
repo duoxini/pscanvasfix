@@ -33,6 +33,13 @@ public final class KnownSymbolHints {
     static final String SPRING_STATE_DESCRIPTOR =
             "Lcom/oplus/pscanvas/canvasmode/canvas/G$c;";
     static final String RESIZE_FOCUS_ADAPTER = "c2.c";
+    static final String TWO_TASK_RESIZE_TASK = "c2.d";
+    static final String TWO_TASK_RESIZE_ELIGIBLE = "x";
+    static final String TWO_TASK_RESIZE_MODE = "q";
+    static final String TWO_TASK_RESIZE_LAYOUT = "n";
+    static final String TWO_TASK_CUSTOM_RECT_ENABLED = "J";
+    static final String TWO_TASK_CUSTOM_RECT = "s";
+    static final String TWO_TASK_DROP_UNSUPPORTED_RECT = "h";
     static final PsCanvasSymbols.ResizeFocusMethods RESIZE_FOCUS_METHODS =
             new PsCanvasSymbols.ResizeFocusMethods("i2.e", "g", "k", "h", "F");
     private static final PanoramaMethods LEGACY_PANORAMA =

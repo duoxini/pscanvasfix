@@ -53,6 +53,8 @@ public final class CapabilityReport {
                 symbols.role(Role.SAVED_SPLIT_LAYOUT).available());
         appendCapability(sb, "threeTaskResize",
                 symbols.role(Role.THREE_TASK_RESIZE).available());
+        appendCapability(sb, "twoTaskResizeCompat",
+                symbols.role(Role.TWO_TASK_RESIZE_COMPAT).available());
         appendCapability(sb, "p4TraceChain",
                 symbols.role(Role.P4_TRACE_CHAIN).available());
         return sb.toString();

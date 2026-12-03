@@ -22,7 +22,7 @@ public final class PsCanvasUpdatedContractTest {
         PsCanvasSymbols symbols = PsCanvasSymbolResolver.resolve(DexClassScanner.scanApk(apk));
         for (Role role : List.of(Role.SSTO_FLEXIBLE, Role.THREE_SPLIT_ANIM, Role.THREE_SPLIT_DRAG,
                 Role.CANVAS_CONTROLLER, Role.CLASSIC_LAYOUT, Role.PANORAMA_MANAGER,
-                Role.THREE_TASK_RESIZE, Role.SAVED_SPLIT_LAYOUT)) {
+                Role.THREE_TASK_RESIZE, Role.SAVED_SPLIT_LAYOUT, Role.TWO_TASK_RESIZE_COMPAT)) {
             assertTrue(role + " must resolve", symbols.role(role).available());
         }
 
@@ -40,5 +40,7 @@ public final class PsCanvasUpdatedContractTest {
                 .resizeFocusMethods.calculateDragMode());
         assertTrue(symbols.role(Role.THREE_TASK_RESIZE).threeTaskResizeCanAlignThreshold);
         assertEquals("r2", symbols.role(Role.SAVED_SPLIT_LAYOUT).savedLayoutRestoreMethod);
+        assertEquals("x", symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.eligible());
+        assertEquals("q", symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.resizeMode());
     }
 }

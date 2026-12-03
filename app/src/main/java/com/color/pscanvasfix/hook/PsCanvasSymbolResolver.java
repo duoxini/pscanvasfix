@@ -113,6 +113,7 @@ public final class PsCanvasSymbolResolver {
         resolveClassicLayout(result, dexClasses);
         SavedSplitLayoutSymbolResolver.resolveInto(result, dexClasses);
         ThreeTaskResizeSymbolResolver.resolveInto(result, dexClasses);
+        TwoTaskResizeSymbolResolver.resolveInto(result, dexClasses);
         // Independent debug-only P4 trace contract. It scans the exact stable
         // view/API classes plus dynamically derived adapter/controller classes;
         // it does not claim or broaden CANVAS_CONTROLLER.

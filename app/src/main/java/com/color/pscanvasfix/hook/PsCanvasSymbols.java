@@ -37,6 +37,7 @@ public final class PsCanvasSymbols {
         PANORAMA_MANAGER,
         SAVED_SPLIT_LAYOUT,
         THREE_TASK_RESIZE,
+        TWO_TASK_RESIZE_COMPAT,
         P4_TRACE_CHAIN
     }
 
@@ -106,6 +107,8 @@ public final class PsCanvasSymbols {
         public ResizeFocusMethods resizeFocusMethods;
         public boolean threeTaskResizeCanAlignThreshold;
 
+        public TwoTaskResizeMethods twoTaskResizeMethods;
+
         // Debug-only P4 feasibility trace chain. This role is deliberately
         // independent from CANVAS_CONTROLLER and is not an enablement gate for
         // any four-window product behavior.
@@ -161,6 +164,16 @@ public final class PsCanvasSymbols {
                                      String verticalBar, String focusedIndex,
                                      String selectFocus) {}
 
+    public record TwoTaskResizeMethods(String taskClass, String eligible,
+                                      String containerField, String componentField,
+                                      String resizeMode, String adapterLayout,
+                                      TwoTaskOrientationMethods orientation) {}
+
+    public record TwoTaskOrientationMethods(String viewClass, String animateChange,
+                                             String notifyLayout, String hasCustomRect,
+                                             String customRect, String controllerClass,
+                                             String controllerContainerField, String dropUnsupportedRect) {}
+
     public record LayoutMethods(String singleBounds, String multiBounds, String equalWidth,
                                 String conversionMark, String anchorRedirect) {}
 
@@ -213,6 +226,9 @@ public final class PsCanvasSymbols {
         }
         if (role(Role.THREE_TASK_RESIZE).available()) {
             out.add("threeTaskResize");
+        }
+        if (role(Role.TWO_TASK_RESIZE_COMPAT).available()) {
+            out.add("twoTaskResizeCompat");
         }
         if (role(Role.P4_TRACE_CHAIN).available()) {
             out.add("p4TraceChain");
