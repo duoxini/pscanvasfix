@@ -42,5 +42,15 @@ public final class PsCanvasUpdatedContractTest {
         assertEquals("r2", symbols.role(Role.SAVED_SPLIT_LAYOUT).savedLayoutRestoreMethod);
         assertEquals("x", symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.eligible());
         assertEquals("q", symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.resizeMode());
+        var restore = symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.restore();
+        assertTrue("compat saved-ratio contract must resolve", restore != null);
+        assertEquals("M", restore.applyRatio());
+        assertEquals("I0", restore.ratioDisabled());
+        assertEquals("f", restore.taskIntent());
+        assertEquals("v", restore.usesMaxRect());
+        var release = symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.dragSave();
+        assertTrue("divider release contract must resolve", release != null);
+        assertEquals("t0", release.release());
+        assertEquals("R1", release.saveShortcut());
     }
 }

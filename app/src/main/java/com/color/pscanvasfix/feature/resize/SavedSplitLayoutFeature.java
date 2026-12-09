@@ -9,10 +9,12 @@ import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.os.Bundle;
 import android.os.PersistableBundle;
+import android.view.MotionEvent;
 import android.widget.Toast;
 
 import com.color.pscanvasfix.compat.PsCanvasLog;
 import com.color.pscanvasfix.hook.PsCanvasSymbols;
+import com.color.pscanvasfix.compat.SplitPolicyCompat;
 import com.color.pscanvasfix.runtime.HookCall;
 import com.color.pscanvasfix.runtime.HookCallback;
 import com.color.pscanvasfix.runtime.HookRegistry;
@@ -42,6 +44,7 @@ public final class SavedSplitLayoutFeature {
     public static final String HOOK_ACTIVITY_RESET = "saved_layout.activity_reset";
     public static final String HOOK_ACTIVITY_NEW_INTENT = "saved_layout.activity_new_intent";
     public static final String HOOK_RESTORE_RATIO = "saved_layout.restore_ratio";
+    public static final String HOOK_SAVE_ON_RELEASE = "saved_layout.save_on_release";
 
     private static final String SPLIT_RATIO = "androidx.flexible.SplitRatio";
     private static final String LAYOUT_ORIENTATION = "androidx.flexible.layoutOrientation";
@@ -50,10 +53,15 @@ public final class SavedSplitLayoutFeature {
     private static final String WRITE_PATH_EXTRA = "saved_layout.write_path";
     private static final String WRITE_SHORTCUT_ID_EXTRA = "saved_layout.write_shortcut_id";
     private static final String WRITE_CONTEXT_EXTRA = "saved_layout.write_context";
+    private static final String WRITE_AUTOMATIC_EXTRA = "saved_layout.write_automatic";
+    private static final String BEFORE_DRAG_RATIO = "saved_layout.before_drag_ratio";
     private static final String LAUNCHER_SAVED_TOAST_RESOURCE = "shortcut_has_been_saved";
     private static final int RATIO_SCALE = 10_000;
     private static final ThreadLocal<SaveState> SAVE_STATE = new ThreadLocal<>();
     private static final ThreadLocal<String> RESTORE_SHORTCUT_ID = new ThreadLocal<>();
+    private static final ThreadLocal<RestoredRatio> RESTORED_RATIO = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> AUTOMATIC_SAVE = new ThreadLocal<>();
+    private static final String PREVIOUS_RATIO = "saved_layout.previous_ratio";
     private static volatile String activeShortcutId;
 
     private SavedSplitLayoutFeature() {
@@ -78,6 +86,8 @@ public final class SavedSplitLayoutFeature {
                 "ContainerActivity.onNewIntent(Intent); before; clear previous shortcut source");
         registry.declare(HOOK_RESTORE_RATIO,
                 "ContainerActivity restore(Bundle); before");
+        registry.declare(HOOK_SAVE_ON_RELEASE,
+                "after committed two-task divider resize; update existing shortcut");
     }
 
     public static boolean install(PackageLoadContext loadContext,
@@ -227,9 +237,11 @@ public final class SavedSplitLayoutFeature {
                         @Override
                         protected void beforeHookedMethod(HookCall call) {
                             SaveState state = SAVE_STATE.get();
+                            boolean automatic = Boolean.TRUE.equals(AUTOMATIC_SAVE.get());
                             if (state == null || state.payload == null
                                     || !(call.thisObject instanceof ShortcutManager)
                                     || !(call.args[0] instanceof ShortcutInfo)) {
+                                if (automatic) call.setResult(false);
                                 return;
                             }
                             ShortcutManager manager = (ShortcutManager) call.thisObject;
@@ -237,6 +249,7 @@ public final class SavedSplitLayoutFeature {
                             call.setObjectExtra(WRITE_PATH_EXTRA, ShortcutWritePath.PIN);
                             call.setObjectExtra(WRITE_SHORTCUT_ID_EXTRA, candidate.getId());
                             call.setObjectExtra(WRITE_CONTEXT_EXTRA, state.context);
+                            call.setObjectExtra(WRITE_AUTOMATIC_EXTRA, automatic);
                             for (ShortcutInfo pinned : manager.getPinnedShortcuts()) {
                                 if (candidate.getId().equals(pinned.getId())) {
                                     boolean updated = manager.updateShortcuts(
@@ -251,6 +264,9 @@ public final class SavedSplitLayoutFeature {
                                     }
                                     return;
                                 }
+                            }
+                            if (automatic) {
+                                call.setResult(false);
                             }
                         }
 
@@ -271,6 +287,7 @@ public final class SavedSplitLayoutFeature {
                             }
                             if (writePath instanceof ShortcutWritePath
                                     && context instanceof Context
+                                    && !Boolean.TRUE.equals(call.getObjectExtra(WRITE_AUTOMATIC_EXTRA))
                                     && shouldShowSavedToast(
                                     (ShortcutWritePath) writePath, call.getResult())) {
                                 showLauncherSavedToast((Context) context);
@@ -310,6 +327,8 @@ public final class SavedSplitLayoutFeature {
                     new HookCallback() {
                         @Override
                         protected void beforeHookedMethod(HookCall call) {
+                            call.setObjectExtra(PREVIOUS_RATIO, RESTORED_RATIO.get());
+                            RESTORED_RATIO.remove();
                             if (!(call.args[0] instanceof Bundle)) {
                                 return;
                             }
@@ -321,11 +340,18 @@ public final class SavedSplitLayoutFeature {
                             if (shortcutId != null) {
                                 RESTORE_SHORTCUT_ID.set(shortcutId);
                             }
-                            restoreTwoTaskRatio(launch);
+                            if (restoreTwoTaskRatio(launch)) {
+                                RESTORED_RATIO.set(new RestoredRatio(launch.getFloat(SPLIT_RATIO),
+                                        launch.getInt(LAYOUT_ORIENTATION)));
+                            }
                         }
 
                         @Override
                         protected void afterHookedMethod(HookCall call) {
+                            RESTORED_RATIO.remove();
+                            if (call.getObjectExtra(PREVIOUS_RATIO) instanceof RestoredRatio previous) {
+                                RESTORED_RATIO.set(previous);
+                            }
                             String shortcutId = RESTORE_SHORTCUT_ID.get();
                             activeShortcutId = Boolean.TRUE.equals(call.getResult())
                                     ? shortcutId : null;
@@ -346,6 +372,69 @@ public final class SavedSplitLayoutFeature {
             markAllRolledBack(registry, "atomic registration failed", throwable);
             PsCanvasLog.e("[SavedLayout] hook group failed", throwable);
             return false;
+        }
+    }
+
+    public static void installSaveOnRelease(PackageLoadContext context, HookRuntime runtime,
+                                            HookRegistry registry, ReflectionAccess access,
+                                            PsCanvasSymbols.RoleSymbol symbols, String panoramaActive,
+                                            boolean savedLayoutInstalled) {
+        var methods = symbols.twoTaskResizeMethods;
+        if (!savedLayoutInstalled || methods == null || methods.dragSave() == null
+                || methods.orientation() == null
+                || panoramaActive == null) {
+            registry.markSkipped(HOOK_SAVE_ON_RELEASE, "two-task release contract unavailable or disabled");
+            return;
+        }
+        var drag = methods.dragSave();
+        try {
+            runtime.findAndHookMethod(HOOK_SAVE_ON_RELEASE, symbols.className, context.classLoader,
+                    drag.release(), MotionEvent.class, float.class, float.class,
+                    int.class, int.class, int.class, drag.dragStateClass(),
+                    new HookCallback() {
+                        @Override
+                        protected void beforeHookedMethod(HookCall call) {
+                            if (!(call.args[0] instanceof MotionEvent motion)
+                                    || motion.getActionMasked() != MotionEvent.ACTION_UP
+                                    || (Integer) call.args[5] != 0
+                                    || SplitPolicyCompat.inTransition()) return;
+                            Object view = access.getObjectField(call.thisObject, methods.containerField());
+                            if (view == null) return;
+                            Object panorama = access.callMethod(view, "getPanoramaModeManager");
+                            if (panorama == null
+                                    || !Boolean.FALSE.equals(access.callMethod(panorama, panoramaActive))) return;
+                            call.setObjectExtra(BEFORE_DRAG_RATIO, access.callMethod(view, "getSplitRatio"));
+                        }
+
+                        @Override
+                        protected void afterHookedMethod(HookCall call) {
+                            if (call.hasThrowable()
+                                    || !(call.getObjectExtra(BEFORE_DRAG_RATIO) instanceof Float before)) return;
+                            Object view = access.getObjectField(call.thisObject, methods.containerField());
+                            float ratio = (Float) access.callMethod(view, "getSplitRatio");
+                            PsCanvasLog.i("[SavedLayout] divider release ratio=" + before + " -> " + ratio);
+                            if (!isValidTwoTaskRatio(ratio)
+                                    || Math.round(before * RATIO_SCALE) == Math.round(ratio * RATIO_SCALE)) return;
+                            Object adapter = access.callMethod(view, "getAdapter");
+                            int count = (Integer) access.callMethod(adapter, "getCount");
+                            int layout = (Integer) access.callMethod(adapter, methods.adapterLayout());
+                            if (!TrimTwoTaskResizeFeature.normalPair(count, layout, false, false)) return;
+                            for (int index = 0; index < count; index++) {
+                                Object task = access.callMethod(adapter, "getItem", index);
+                                if (task == null || !Boolean.TRUE.equals(access.callMethod(task,
+                                        methods.orientation().hasCustomRect()))) return;
+                            }
+                            AUTOMATIC_SAVE.set(true);
+                            try {
+                                access.callMethod(view, drag.saveShortcut());
+                            } finally {
+                                AUTOMATIC_SAVE.remove();
+                            }
+                        }
+                    });
+            registry.markInstalled(HOOK_SAVE_ON_RELEASE, symbols.className + "." + drag.release());
+        } catch (Throwable error) {
+            registry.markFailed(HOOK_SAVE_ON_RELEASE, "two-task release", error);
         }
     }
 
@@ -522,29 +611,36 @@ public final class SavedSplitLayoutFeature {
         }
     }
 
-    private static void restoreTwoTaskRatio(Bundle bundle) {
+    static boolean isRestoringRatio(float ratio, int orientation) {
+        RestoredRatio saved = RESTORED_RATIO.get();
+        return saved != null && saved.ratio() == ratio && saved.orientation() == orientation;
+    }
+
+    private record RestoredRatio(float ratio, int orientation) {}
+
+    private static boolean restoreTwoTaskRatio(Bundle bundle) {
         String encoded = bundle.getString(EXTRA_SAVED_LAYOUT);
         Optional<SavedSplitLayoutCodec.Layout> decoded =
                 SavedSplitLayoutCodec.decode(encoded);
         if (!decoded.isPresent()) {
-            return;
+            return false;
         }
         SavedSplitLayoutCodec.Layout layout = decoded.get();
         if (layout.taskCount() != 2
                 || layout.layoutOrientation() != bundle.getInt(LAYOUT_ORIENTATION, 0)) {
-            return;
+            return false;
         }
         int[] userIds = bundle.getIntArray(USER_ID_LIST);
         List<Intent> intents = bundle.getParcelableArrayList(INTENT_LIST, Intent.class);
         if (intents == null || userIds == null || intents.size() != 2
                 || userIds.length < intents.size()) {
-            return;
+            return false;
         }
         String[] packages = new String[intents.size()];
         for (int index = 0; index < intents.size(); index++) {
             Intent intent = intents.get(index);
             if (intent == null) {
-                return;
+                return false;
             }
             packages[index] = intent.getComponent() == null
                     ? intent.getPackage() : intent.getComponent().getPackageName();
@@ -552,14 +648,15 @@ public final class SavedSplitLayoutFeature {
         int[] exactUsers = new int[intents.size()];
         System.arraycopy(userIds, 0, exactUsers, 0, exactUsers.length);
         if (!layout.slotOrderFingerprint().equals(fingerprint(packages, exactUsers))) {
-            return;
+            return false;
         }
         int[] ratios = layout.dividerRatios();
         if (ratios.length != 1) {
-            return;
+            return false;
         }
         bundle.putFloat(SPLIT_RATIO, ratios[0] / (float) RATIO_SCALE);
         PsCanvasLog.i("[SavedLayout] restored two-task ratio=" + ratios[0]);
+        return true;
     }
 
     @SuppressWarnings("unchecked")

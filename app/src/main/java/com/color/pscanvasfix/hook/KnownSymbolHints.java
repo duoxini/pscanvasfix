@@ -40,6 +40,12 @@ public final class KnownSymbolHints {
     static final String TWO_TASK_CUSTOM_RECT_ENABLED = "J";
     static final String TWO_TASK_CUSTOM_RECT = "s";
     static final String TWO_TASK_DROP_UNSUPPORTED_RECT = "h";
+    static final String TWO_TASK_APPLY_SAVED_RATIO = "M";
+    static final String TWO_TASK_SAVED_RATIO_DISABLED = "I0";
+    static final String TWO_TASK_SAVE_SHORTCUT = "R1";
+    static final String TWO_TASK_IS_GAME = "y";
+    static final String TWO_TASK_REQUESTED_ORIENTATION = "j";
+    static final String TWO_TASK_USES_MAX_RECT = "v";
     static final PsCanvasSymbols.ResizeFocusMethods RESIZE_FOCUS_METHODS =
             new PsCanvasSymbols.ResizeFocusMethods("i2.e", "g", "k", "h", "F");
     private static final PanoramaMethods LEGACY_PANORAMA =

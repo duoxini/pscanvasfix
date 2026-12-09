@@ -167,7 +167,16 @@ public final class PsCanvasSymbols {
     public record TwoTaskResizeMethods(String taskClass, String eligible,
                                       String containerField, String componentField,
                                       String resizeMode, String adapterLayout,
-                                      TwoTaskOrientationMethods orientation) {}
+                                      TwoTaskOrientationMethods orientation,
+                                      TwoTaskRestoreMethods restore,
+                                      TwoTaskDragSaveMethods dragSave,
+                                      String taskIsGame, String taskRequestedOrientation) {}
+
+    public record TwoTaskRestoreMethods(String controllerClass, String applyRatio,
+                                       String utilityClass, String ratioDisabled, String taskIntent,
+                                       String usesMaxRect) {}
+
+    public record TwoTaskDragSaveMethods(String dragStateClass, String release, String saveShortcut) {}
 
     public record TwoTaskOrientationMethods(String viewClass, String animateChange,
                                              String notifyLayout, String hasCustomRect,

@@ -7,6 +7,8 @@ import com.color.pscanvasfix.hook.PsCanvasSymbols.Role;
 import com.color.pscanvasfix.hook.PsCanvasSymbols.RoleSymbol;
 import com.color.pscanvasfix.hook.PsCanvasSymbols.TwoTaskResizeMethods;
 import com.color.pscanvasfix.hook.PsCanvasSymbols.TwoTaskOrientationMethods;
+import com.color.pscanvasfix.hook.PsCanvasSymbols.TwoTaskRestoreMethods;
+import com.color.pscanvasfix.hook.PsCanvasSymbols.TwoTaskDragSaveMethods;
 
 import java.util.Arrays;
 import java.util.List;
@@ -54,8 +56,39 @@ final class TwoTaskResizeSymbolResolver {
             symbol.twoTaskResizeMethods = new TwoTaskResizeMethods(task.name,
                     KnownSymbolHints.TWO_TASK_RESIZE_ELIGIBLE, containerField, componentField,
                     KnownSymbolHints.TWO_TASK_RESIZE_MODE, KnownSymbolHints.TWO_TASK_RESIZE_LAYOUT,
-                    resolveOrientation(classes, task));
+                    resolveOrientation(classes, task), resolveRestore(classes, task),
+                    resolveDragSave(classes, spring, container),
+                    has(task, KnownSymbolHints.TWO_TASK_IS_GAME, "Z")
+                            ? KnownSymbolHints.TWO_TASK_IS_GAME : null,
+                    has(task, KnownSymbolHints.TWO_TASK_REQUESTED_ORIENTATION, "I")
+                            ? KnownSymbolHints.TWO_TASK_REQUESTED_ORIENTATION : null);
         }
+    }
+
+    private static TwoTaskDragSaveMethods resolveDragSave(List<DexClass> classes, DexClass spring,
+                                                         DexClass container) {
+        String dragState = spring.name + "$c";
+        if (find(classes, dragState) == null || !has(container, KnownSymbolHints.TWO_TASK_SAVE_SHORTCUT, "V")
+                || !has(container, "getSplitRatio", "F")) return null;
+        String release = uniqueMethod(spring, "V", "Landroid/view/MotionEvent;", "F", "F",
+                "I", "I", "I", descriptor(dragState));
+        return release == null ? null
+                : new TwoTaskDragSaveMethods(dragState, release, KnownSymbolHints.TWO_TASK_SAVE_SHORTCUT);
+    }
+
+    private static TwoTaskRestoreMethods resolveRestore(List<DexClass> classes, DexClass task) {
+        DexClass controller = find(classes, KnownSymbolHints.CONTROLLER);
+        DexClass utility = find(classes, KnownSymbolHints.CANVAS_UTILITY);
+        String taskIntent = uniqueMethod(task, "Landroid/content/Intent;");
+        if (controller == null || utility == null || taskIntent == null
+                || !has(controller, KnownSymbolHints.TWO_TASK_APPLY_SAVED_RATIO,
+                        "V", "Ljava/util/List;", "F", "I")
+                || !has(utility, KnownSymbolHints.TWO_TASK_SAVED_RATIO_DISABLED,
+                        "Z", "Landroid/content/Context;", descriptor(task.name), "I")) return null;
+        return new TwoTaskRestoreMethods(controller.name, KnownSymbolHints.TWO_TASK_APPLY_SAVED_RATIO,
+                utility.name, KnownSymbolHints.TWO_TASK_SAVED_RATIO_DISABLED, taskIntent,
+                has(task, KnownSymbolHints.TWO_TASK_USES_MAX_RECT, "Z")
+                        ? KnownSymbolHints.TWO_TASK_USES_MAX_RECT : null);
     }
 
     private static TwoTaskOrientationMethods resolveOrientation(List<DexClass> classes, DexClass task) {

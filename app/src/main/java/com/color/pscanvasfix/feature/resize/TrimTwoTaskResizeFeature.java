@@ -1,6 +1,9 @@
 package com.color.pscanvasfix.feature.resize;
 
 import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.graphics.Rect;
 
 import com.color.pscanvasfix.compat.PsCanvasLog;
@@ -14,25 +17,34 @@ import com.color.pscanvasfix.runtime.HookRuntime;
 import com.color.pscanvasfix.runtime.PackageLoadContext;
 import com.color.pscanvasfix.runtime.ReflectionAccess;
 
-/** Keeps the fnOS main/player task on the OEM two-pane resize chain. */
+import java.util.List;
+
+/** Extends OEM two-pane resizing to eligible compatibility-mode tasks. */
 public final class TrimTwoTaskResizeFeature {
     public static final String HOOK_ELIGIBILITY = "resize.trim_two_task.eligibility";
     public static final String HOOK_PAGE_CHANGE = "resize.trim_two_task.page_change";
     public static final String HOOK_TASK_INFO = "resize.trim_two_task.task_info";
+    public static final String HOOK_RESTORE_SCOPE = "resize.trim_two_task.restore_scope";
+    public static final String HOOK_RESTORE_ELIGIBILITY = "resize.trim_two_task.restore_eligibility";
+    private static final String PREVIOUS_RESTORE_PAIR = "trim_two_task.previous_restore_pair";
 
     private TrimTwoTaskResizeFeature() {}
 
     public static void declareHooks(HookRegistry registry) {
         registry.declare(HOOK_ELIGIBILITY,
-                "two-task resize eligibility; after; fnOS main/player compat modes only");
+                "two-task resize eligibility; after; compatible embedded tasks");
         registry.declare(HOOK_PAGE_CHANGE,
                 "before page-change animation; retain adjusted pair via OEM notifyLayout");
-        registry.declare(HOOK_TASK_INFO, "before unsupported-rect cleanup; preserve valid fnOS adjusted pair");
+        registry.declare(HOOK_TASK_INFO, "before unsupported-rect cleanup; preserve valid adjusted pair");
+        registry.declare(HOOK_RESTORE_SCOPE, "scope the OEM ratio application to a saved two-task launch");
+        registry.declare(HOOK_RESTORE_ELIGIBILITY, "allow compat tasks during saved-ratio application");
     }
 
     public static void install(PackageLoadContext context, HookRuntime runtime,
                                HookRegistry registry, ReflectionAccess access,
                                RoleSymbol symbols, boolean enabled, String panoramaActive) {
+        installRestore(context, runtime, registry, access,
+                enabled && symbols != null && symbols.available() ? symbols.twoTaskResizeMethods : null);
         if (!enabled || symbols == null || !symbols.available()
                 || symbols.twoTaskResizeMethods == null || panoramaActive == null) {
             registry.markSkipped(HOOK_ELIGIBILITY,
@@ -51,10 +63,8 @@ public final class TrimTwoTaskResizeFeature {
                             try {
                                 Object task = call.args[0];
                                 if (task == null) return;
-                                Object component = access.getObjectField(task, methods.componentField());
-                                if (!(component instanceof ComponentName)) return;
-                                ComponentName top = (ComponentName) component;
-                                if (!isSupportedScreen(top.getPackageName(), top.getClassName())) return;
+                                ComponentName top = taskComponent(access, methods, task);
+                                if (top == null) return;
                                 Object container = access.getObjectField(
                                         call.thisObject, methods.containerField());
                                 if (container == null) return;
@@ -68,13 +78,12 @@ public final class TrimTwoTaskResizeFeature {
                                 if (panorama == null) return;
                                 Object active = access.callMethod(panorama, panoramaActive);
                                 if (!(active instanceof Boolean)) return;
-                                int mode = (Integer) access.callMethod(task, methods.resizeMode());
                                 int layout = (Integer) access.callMethod(adapter, methods.adapterLayout());
-                                if (shouldAllow(top.getPackageName(), top.getClassName(), mode,
-                                        count, layout, (Boolean) active, SplitPolicyCompat.inTransition())) {
+                                if (normalPair(count, layout, (Boolean) active, SplitPolicyCompat.inTransition())
+                                        && isCompatibleTask(access, methods, task, top)) {
                                     call.setResult(true);
                                     PsCanvasLog.i("[TrimTwoTaskResize] allowed " + top.flattenToShortString()
-                                            + " mode=" + mode + " layout=" + layout);
+                                            + " layout=" + layout);
                                 }
                             } catch (Throwable error) {
                                 PsCanvasLog.e("[TrimTwoTaskResize] eligibility check failed", error);
@@ -88,6 +97,125 @@ public final class TrimTwoTaskResizeFeature {
         }
         installPageChange(context, runtime, registry, access, methods, panoramaActive);
         installTaskInfoGuard(context, runtime, registry, access, methods, panoramaActive);
+    }
+
+    private static void installRestore(PackageLoadContext context, HookRuntime runtime,
+                                       HookRegistry registry, ReflectionAccess access,
+                                       TwoTaskResizeMethods methods) {
+        if (methods == null || methods.restore() == null) {
+            registry.markSkipped(HOOK_RESTORE_SCOPE, "saved-ratio compatibility unavailable or disabled");
+            registry.markSkipped(HOOK_RESTORE_ELIGIBILITY, "saved-ratio compatibility unavailable or disabled");
+            return;
+        }
+        var restore = methods.restore();
+        ThreadLocal<List<?>> currentPair = new ThreadLocal<>();
+        HookRuntime.Group group = runtime.beginGroup("trim_two_task_saved_ratio");
+        try {
+            runtime.findAndHookMethod(HOOK_RESTORE_SCOPE, restore.controllerClass(), context.classLoader,
+                    restore.applyRatio(), List.class, float.class, int.class, new HookCallback() {
+                        @Override
+                        protected void beforeHookedMethod(HookCall call) {
+                            call.setObjectExtra(PREVIOUS_RESTORE_PAIR, currentPair.get());
+                            currentPair.remove();
+                            int orientation = (Integer) call.args[2];
+                            if (call.args[0] instanceof List<?> pair && pair.size() == 2
+                                    && !SplitPolicyCompat.inTransition()) {
+                                float ratio = (Float) call.args[1];
+                                if (ratio == 0.0f && orientation >= 0 && orientation <= 2
+                                        && needsInitialRatio(access, methods, pair)) {
+                                    // A full-width compat rectangle otherwise starts outside the normal
+                                    // two-pane drag corridor even when the visible pieces look equal.
+                                    call.args[1] = 0.5f;
+                                } else if (!normalPair(pair.size(), orientation, false, false)
+                                        || !SavedSplitLayoutFeature.isRestoringRatio(ratio, orientation)) {
+                                    return;
+                                }
+                                currentPair.set(pair);
+                            }
+                        }
+
+                        @Override
+                        protected void afterHookedMethod(HookCall call) {
+                            currentPair.remove();
+                            if (call.getObjectExtra(PREVIOUS_RESTORE_PAIR) instanceof List<?> previousPair) {
+                                currentPair.set(previousPair);
+                            }
+                        }
+                    });
+            runtime.findAndHookMethod(HOOK_RESTORE_ELIGIBILITY, restore.utilityClass(), context.classLoader,
+                    restore.ratioDisabled(), Context.class, methods.taskClass(), int.class, new HookCallback() {
+                        @Override
+                        protected void afterHookedMethod(HookCall call) {
+                            List<?> pair = currentPair.get();
+                            Object task = call.args[1];
+                            if (pair == null || task == null || (task != pair.get(0) && task != pair.get(1))
+                                    || call.hasThrowable() || !Boolean.TRUE.equals(call.getResult())) return;
+                            Object launch = access.callMethod(task, restore.taskIntent());
+                            if (!(launch instanceof Intent intent)) return;
+                            ComponentName component = intent.getComponent();
+                            if (component != null && isCompatibleTask(access, methods, task, component)) {
+                                call.setResult(false);
+                                PsCanvasLog.i("[TrimTwoTaskResize] allowed initial split ratio for " + component);
+                            }
+                        }
+                    });
+            if (!runtime.commitGroup(group)) {
+                registry.markRolledBack(HOOK_RESTORE_SCOPE, "saved-ratio registration rejected", null);
+                registry.markRolledBack(HOOK_RESTORE_ELIGIBILITY, "saved-ratio registration rejected", null);
+                return;
+            }
+            registry.markInstalled(HOOK_RESTORE_SCOPE, restore.controllerClass() + "." + restore.applyRatio());
+            registry.markInstalled(HOOK_RESTORE_ELIGIBILITY, restore.utilityClass() + "." + restore.ratioDisabled());
+        } catch (Throwable error) {
+            if (!group.isClosed()) runtime.rollbackGroup(group);
+            registry.markRolledBack(HOOK_RESTORE_SCOPE, "saved-ratio registration failed", error);
+            registry.markRolledBack(HOOK_RESTORE_ELIGIBILITY, "saved-ratio registration failed", error);
+            PsCanvasLog.e("[TrimTwoTaskResize] saved-ratio installation failed", error);
+        }
+    }
+
+    private static boolean needsInitialRatio(ReflectionAccess access, TwoTaskResizeMethods methods,
+                                             List<?> pair) {
+        String usesMaxRect = methods.restore().usesMaxRect();
+        if (usesMaxRect == null) return false;
+        boolean compatible = false;
+        for (Object task : pair) {
+            if (task == null || !Boolean.FALSE.equals(access.callMethod(task, usesMaxRect))) return false;
+            ComponentName component = taskComponent(access, methods, task);
+            compatible |= component != null && isCompatibleTask(access, methods, task, component);
+        }
+        return compatible;
+    }
+
+    private static boolean isCompatibleTask(ReflectionAccess access, TwoTaskResizeMethods methods,
+                                            Object task, ComponentName component) {
+        int mode = (Integer) access.callMethod(task, methods.resizeMode());
+        String packageName = component.getPackageName();
+        String className = component.getClassName();
+        if (isSupportedScreen(packageName, className) && compatResizeMode(className, mode)
+                || mode == 3 && "com.trim.app".equals(packageName)
+                && "com.trim.app.SplashActivity".equals(className)) return true;
+        if (mode != 3 || methods.taskIsGame() == null || methods.taskRequestedOrientation() == null
+                || !Boolean.FALSE.equals(access.callMethod(task, methods.taskIsGame()))) return false;
+        int requestedOrientation = (Integer) access.callMethod(task, methods.taskRequestedOrientation());
+        return allowsCompatFullscreen(packageName, requestedOrientation);
+    }
+
+    private static ComponentName taskComponent(ReflectionAccess access, TwoTaskResizeMethods methods,
+                                               Object task) {
+        Object top = access.getObjectField(task, methods.componentField());
+        if (top instanceof ComponentName component) return component;
+        if (methods.restore() == null) return null;
+        Object launch = access.callMethod(task, methods.restore().taskIntent());
+        return launch instanceof Intent intent ? intent.getComponent() : null;
+    }
+
+    static boolean allowsCompatFullscreen(String packageName, int orientation) {
+        return !"com.oplus.wpslauncher".equals(packageName)
+                && orientation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                && orientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                && orientation != ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                && orientation != ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
     }
 
     private static void installTaskInfoGuard(PackageLoadContext context, HookRuntime runtime,
@@ -106,10 +234,6 @@ public final class TrimTwoTaskResizeFeature {
                             try {
                                 Object task = call.args[0];
                                 if (task == null) return;
-                                int mode = (Integer) access.callMethod(task, methods.resizeMode());
-                                Object component = access.getObjectField(task, methods.componentField());
-                                if (!(component instanceof ComponentName)
-                                        || !compatResizeMode(((ComponentName) component).getClassName(), mode)) return;
                                 Object container = access.getObjectField(call.thisObject,
                                         orientation.controllerContainerField());
                                 Rect retained = adjustedPairRect(access, methods, container, task, panoramaActive);
@@ -172,10 +296,8 @@ public final class TrimTwoTaskResizeFeature {
     private static Rect adjustedPairRect(ReflectionAccess access, TwoTaskResizeMethods methods,
                                           Object container, Object task, String panoramaActive) {
         if (container == null || task == null) return null;
-        Object component = access.getObjectField(task, methods.componentField());
-        if (!(component instanceof ComponentName)) return null;
-        ComponentName top = (ComponentName) component;
-        if (!isSupportedScreen(top.getPackageName(), top.getClassName())) return null;
+        ComponentName top = taskComponent(access, methods, task);
+        if (top == null || !isCompatibleTask(access, methods, task, top)) return null;
         Object adapter = access.callMethod(container, "getAdapter");
         int count = (Integer) access.callMethod(adapter, "getCount");
         if (count != 2) return null;

@@ -152,7 +152,7 @@ public final class PsCanvasHooks {
                 + " four_task_canvas="
                 + featureManager.status(FeatureManager.Feature.FOUR_TASK_CANVAS));
 
-        SavedSplitLayoutFeature.install(lpparam, hookRuntime, hookRegistry,
+        boolean savedLayoutInstalled = SavedSplitLayoutFeature.install(lpparam, hookRuntime, hookRegistry,
                 reflectionAccess,
                 savedLayout,
                 featureManager.isEnabled(FeatureManager.Feature.ADJUSTABLE_WINDOW_SIZE));
@@ -325,6 +325,9 @@ public final class PsCanvasHooks {
                 symbols.role(PsCanvasSymbols.Role.TWO_TASK_RESIZE_COMPAT),
                 featureManager.isEnabled(FeatureManager.Feature.ADJUSTABLE_WINDOW_SIZE),
                 panoramaManager.available() ? panoramaManager.panoramaActiveMethod : null);
+        SavedSplitLayoutFeature.installSaveOnRelease(lpparam, hookRuntime, hookRegistry, reflectionAccess,
+                symbols.role(PsCanvasSymbols.Role.TWO_TASK_RESIZE_COMPAT),
+                panoramaActiveMethod, savedLayoutInstalled);
 
         logHookRegistrySnapshot(hookRegistry);
         PsCanvasLog.i("install: capability-driven install complete;"
