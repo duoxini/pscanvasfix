@@ -14,8 +14,8 @@ android {
         applicationId 'com.color.pscanvasfix'
         minSdk 33
         targetSdk 35
-        versionCode 12
-        versionName '1.6.1'
+        versionCode 13
+        versionName '1.6.2'
 
         ndk {
             abiFilters 'arm64-v8a'
