@@ -236,7 +236,8 @@ public final class TrimTwoTaskResizeFeature {
                                 if (task == null) return;
                                 Object container = access.getObjectField(call.thisObject,
                                         orientation.controllerContainerField());
-                                Rect retained = adjustedPairRect(access, methods, container, task, panoramaActive);
+                                Rect retained = adjustedPairRect(access, methods, container, task,
+                                        null, panoramaActive);
                                 if (retained == null) return;
                                 // Drag eligibility already accepts this exact adjusted pair. The OEM
                                 // task-info callback must not revoke it solely because mode is compat.
@@ -271,7 +272,8 @@ public final class TrimTwoTaskResizeFeature {
                             try {
                                 Object task = access.callMethod(call.thisObject, "getTaskData");
                                 Object container = call.args[0];
-                                Rect retained = adjustedPairRect(access, methods, container, task, panoramaActive);
+                                Rect retained = adjustedPairRect(access, methods, container, task,
+                                        call.args[1], panoramaActive);
                                 if (retained == null) return;
                                 // The animation path clears both stepless rectangles. Its ordinary
                                 // non-animation path updates classification and commits the retained
@@ -294,10 +296,12 @@ public final class TrimTwoTaskResizeFeature {
     }
 
     private static Rect adjustedPairRect(ReflectionAccess access, TwoTaskResizeMethods methods,
-                                          Object container, Object task, String panoramaActive) {
+                                          Object container, Object task, Object incoming,
+                                          String panoramaActive) {
         if (container == null || task == null) return null;
         ComponentName top = taskComponent(access, methods, task);
-        if (top == null || !isCompatibleTask(access, methods, task, top)) return null;
+        if (top == null || (!isCompatibleTask(access, methods, task, top)
+                && !isReturningToTrimMain(access, methods, task, top, incoming))) return null;
         Object adapter = access.callMethod(container, "getAdapter");
         int count = (Integer) access.callMethod(adapter, "getCount");
         if (count != 2) return null;
@@ -321,6 +325,25 @@ public final class TrimTwoTaskResizeFeature {
         Rect screen = (Rect) window;
         return fitsCurrentLayout(layout, screen.width(), screen.height(),
                 pair[0].width(), pair[0].height(), pair[1].width(), pair[1].height()) ? retained : null;
+    }
+
+    private static boolean isReturningToTrimMain(ReflectionAccess access, TwoTaskResizeMethods methods,
+                                                  Object task, ComponentName top, Object incoming) {
+        if (incoming == null || !"com.trim.app".equals(top.getPackageName())
+                || !"com.trim.app.MainActivity".equals(top.getClassName())) return false;
+        ComponentName next = taskComponent(access, methods, incoming);
+        return next != null && isTrimMainModeChange(
+                (Integer) access.callMethod(task, methods.resizeMode()),
+                next.getPackageName(), next.getClassName(),
+                (Integer) access.callMethod(incoming, methods.resizeMode()));
+    }
+
+    static boolean isTrimMainModeChange(int currentMode, String nextPackage, String nextClass,
+                                        int nextMode) {
+        // The top component changes before notifyLayout copies the new resize mode.
+        return currentMode == 1 && nextMode == 3 && "com.trim.app".equals(nextPackage)
+                && ("com.trim.app.MainActivity".equals(nextClass)
+                        || "com.trim.app.SplashActivity".equals(nextClass));
     }
 
     static boolean fitsCurrentLayout(int layout, int width, int height,

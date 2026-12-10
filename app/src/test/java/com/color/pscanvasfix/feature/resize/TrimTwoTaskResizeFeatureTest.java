@@ -30,6 +30,18 @@ public final class TrimTwoTaskResizeFeatureTest {
     }
 
     @Test
+    public void preservesTrimMainWhileTheOldTaskStillReportsSplitScreenMode() {
+        assertTrue(TrimTwoTaskResizeFeature.isTrimMainModeChange(
+                1, "com.trim.app", "com.trim.app.SplashActivity", 3));
+        assertTrue(TrimTwoTaskResizeFeature.isTrimMainModeChange(
+                1, "com.trim.app", "com.trim.app.MainActivity", 3));
+        assertFalse(TrimTwoTaskResizeFeature.isTrimMainModeChange(
+                1, "other.app", "com.trim.app.MainActivity", 3));
+        assertFalse(TrimTwoTaskResizeFeature.isTrimMainModeChange(
+                1, "com.trim.app", "com.trim.app.MainActivity", 1));
+    }
+
+    @Test
     public void preservesOnlyRectanglesFittingCurrentDisplayAndAxis() {
         assertTrue(TrimTwoTaskResizeFeature.fitsCurrentLayout(2, 3392, 2400, 1341, 2400, 2031, 2400));
         assertTrue(TrimTwoTaskResizeFeature.fitsCurrentLayout(1, 2400, 3392, 2400, 1840, 2400, 1532));
