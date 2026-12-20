@@ -2,6 +2,8 @@
 
 # PsCanvas Classic
 
+[![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
+
 **面向 ColorOS 平板 PsCanvas 的经典二、三分屏、全景交互与布局记忆增强模块**
 
 [查看 Release](https://github.com/duoxini/pscanvasfix/releases) · [问题反馈](https://github.com/duoxini/pscanvasfix/issues)
@@ -46,6 +48,6 @@
 
 ## 许可证
 
-本项目允许查看、下载、Fork、修改、编译、安装、运行和测试；满足保留许可与声明、公开对应源码等条件时，也允许以独立的 PsCanvas Classic 项目或应用形式分发原版或修改版。
+本项目中由 duoxini 持有版权或有权授权的代码、文档和素材采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。第 2 条排除 Anthropic 等主体，并保留独立用户为自身目的选择工具的权利。
 
-未经事先明确书面授权，不得把本项目代码或素材复制、移植、合并、嵌入或捆绑到其他应用、模块、框架、工具箱、服务或多功能项目中。完整条款见 [PsCanvas Classic Standalone Source License](LICENSE)；第三方组件继续适用各自的许可，详见 [Third-Party Notices](THIRD_PARTY_NOTICES.md)。
+第三方组件继续适用各自的许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。
