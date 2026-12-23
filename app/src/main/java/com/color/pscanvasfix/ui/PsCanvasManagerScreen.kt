@@ -775,9 +775,19 @@ private fun runtimePresentation(state: ModuleRuntimeState): RuntimePresentation 
         detail = "模块已在系统多窗口中生效",
         color = { ActiveStatusGreen },
     )
+    ModuleRuntimeState.RELOADING -> RuntimePresentation(
+        label = "正在重新加载模块",
+        detail = "LSPosed 正在更新系统多窗口中的模块",
+        color = { MaterialTheme.colorScheme.tertiary },
+    )
+    ModuleRuntimeState.FAILED -> RuntimePresentation(
+        label = "模块加载失败",
+        detail = "请查看 LSPosed 模块日志",
+        color = { MaterialTheme.colorScheme.error },
+    )
     ModuleRuntimeState.STALE -> RuntimePresentation(
         label = "需要重新打开多窗口",
-        detail = "当前信息来自旧进程，重新打开后即可刷新",
+        detail = "系统多窗口仍在使用上一次加载的模块",
         color = { MaterialTheme.colorScheme.outline },
     )
 }

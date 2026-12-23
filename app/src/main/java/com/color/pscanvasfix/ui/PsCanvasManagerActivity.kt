@@ -48,10 +48,15 @@ open class PsCanvasManagerActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        uiState = coordinator.currentState()
         observer = coordinator.observe { newState ->
             runOnUiThread { uiState = newState }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A quick return from Home can resume without another onStart.
+        uiState = coordinator.currentState()
     }
 
     override fun onStop() {

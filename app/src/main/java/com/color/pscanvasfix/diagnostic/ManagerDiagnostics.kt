@@ -1,17 +1,13 @@
 package com.color.pscanvasfix.diagnostic
 
-/**
- * Runtime state reported by the modern module service.
- *
- * [ACTIVE] is reserved for a fresh report from the current target-process session. A previously
- * active report becomes [STALE] after that session is lost. [TARGET_WAITING_RESTART] means the
- * service is reachable but no current target session has loaded the latest configuration.
- */
+/** LSPosed service availability and the current multi-window process's module state. */
 enum class ModuleRuntimeState {
     SERVICE_UNAVAILABLE,
     TARGET_WAITING_RESTART,
     ACTIVE,
     STALE,
+    RELOADING,
+    FAILED,
 }
 
 /** Verification state for the installed target build; this does not gate feature installation. */

@@ -1,7 +1,6 @@
 package com.color.pscanvasfix.module
 
 import android.content.pm.PackageManager
-import com.color.pscanvasfix.BuildConfig
 import com.color.pscanvasfix.config.ModulePreferences
 import com.color.pscanvasfix.core.CapabilitySet
 import com.color.pscanvasfix.core.FeatureManager
@@ -14,6 +13,7 @@ import com.color.pscanvasfix.ui.FeatureAvailability
 import com.color.pscanvasfix.ui.FeatureToggleUiState
 import com.color.pscanvasfix.ui.ManagerUiCoordinator
 import com.color.pscanvasfix.ui.ManagerUiState
+import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.XposedService
 import java.io.Closeable
 import java.util.concurrent.CopyOnWriteArrayList
@@ -140,22 +140,9 @@ class ServiceBackedManagerCoordinator(
                 )
             }
             val target = service.runningTargets.firstOrNull {
-                it.processName == TARGET_PACKAGE
+                it.processName == TARGET_PACKAGE && it.uid == targetIdentity?.uid
             }
-            when {
-                target == null -> RuntimeResult(
-                    ModuleRuntimeState.TARGET_WAITING_RESTART,
-                    "系统多窗口尚未运行，设置会在下次打开时生效",
-                )
-                target.loadedVersionCode == BuildConfig.VERSION_CODE.toLong() -> RuntimeResult(
-                    ModuleRuntimeState.ACTIVE,
-                    "模块已在系统多窗口中生效",
-                )
-                else -> RuntimeResult(
-                    ModuleRuntimeState.STALE,
-                    "系统多窗口仍在使用旧版模块，请重新打开",
-                )
-            }
+            RuntimeResult(canvasRuntimeState(target?.state))
         }.getOrElse {
             RuntimeResult(
                 ModuleRuntimeState.SERVICE_UNAVAILABLE,
@@ -175,6 +162,7 @@ class ServiceBackedManagerCoordinator(
             ?.takeIf { it > 0 }
             ?.toString()
         TargetIdentity(
+            info.applicationInfo?.uid,
             info.versionName,
             info.longVersionCode,
             manifestVersionDate ?: ApkFingerprint.collect(info.applicationInfo?.sourceDir)
@@ -208,7 +196,9 @@ class ServiceBackedManagerCoordinator(
 
     private fun diagnosticsSnapshot(ui: ManagerUiState): DiagnosticsSnapshot {
         return DiagnosticsSnapshot(
-            moduleVersionName = BuildConfig.VERSION_NAME,
+            moduleVersionName = application.packageManager.getPackageInfo(
+                application.packageName, PackageManager.PackageInfoFlags.of(0L),
+            ).versionName,
             runtimeState = ui.runtimeState,
             targetVersionName = ui.targetVersionName,
             targetVersionCode = ui.targetVersionCode,
@@ -219,10 +209,11 @@ class ServiceBackedManagerCoordinator(
 
     private data class RuntimeResult(
         val state: ModuleRuntimeState,
-        val detail: String,
+        val detail: String? = null,
     )
 
     private data class TargetIdentity(
+        val uid: Int?,
         val versionName: String?,
         val versionCode: Long,
         val versionDate: String?,
@@ -232,4 +223,13 @@ class ServiceBackedManagerCoordinator(
         const val TARGET_PACKAGE = "com.oplus.pscanvas"
         const val VERSION_DATE_META_DATA = "versionDate"
     }
+}
+
+// A reinstall can leave an older module instance running with the same versionCode.
+internal fun canvasRuntimeState(state: HookedTarget.State?): ModuleRuntimeState = when (state) {
+    null -> ModuleRuntimeState.TARGET_WAITING_RESTART
+    HookedTarget.State.UP_TO_DATE -> ModuleRuntimeState.ACTIVE
+    HookedTarget.State.STALE -> ModuleRuntimeState.STALE
+    HookedTarget.State.RELOADING -> ModuleRuntimeState.RELOADING
+    HookedTarget.State.FAILED -> ModuleRuntimeState.FAILED
 }
