@@ -57,12 +57,39 @@ final class TwoTaskResizeSymbolResolver {
                     KnownSymbolHints.TWO_TASK_RESIZE_ELIGIBLE, containerField, componentField,
                     KnownSymbolHints.TWO_TASK_RESIZE_MODE, KnownSymbolHints.TWO_TASK_RESIZE_LAYOUT,
                     resolveOrientation(classes, task), resolveRestore(classes, task),
-                    resolveDragSave(classes, spring, container),
+                    resolveDragSave(classes, spring, container), resolveReplacement(classes, task),
                     has(task, KnownSymbolHints.TWO_TASK_IS_GAME, "Z")
                             ? KnownSymbolHints.TWO_TASK_IS_GAME : null,
                     has(task, KnownSymbolHints.TWO_TASK_REQUESTED_ORIENTATION, "I")
                             ? KnownSymbolHints.TWO_TASK_REQUESTED_ORIENTATION : null);
         }
+    }
+
+    private static PsCanvasSymbols.ReplacementMethods resolveReplacement(
+            List<DexClass> classes, DexClass task) {
+        DexClass activity = find(classes, KnownSymbolHints.CANVAS_PACKAGE + "ContainerActivity");
+        String intent = "Landroid/content/Intent;";
+        String view = descriptor(CONTAINER);
+        if (activity == null || !has(task, KnownSymbolHints.TWO_TASK_ENABLE_RECT, "V", "Z")
+                || !has(task, KnownSymbolHints.TWO_TASK_SET_RECT, "V", "Landroid/graphics/Rect;")) return null;
+        String field = uniqueField(activity, view);
+        String update = uniqueMethod(activity, "V", "I", intent, "I", "I", "Z");
+        DexClass utility = find(classes, KnownSymbolHints.CANVAS_UTILITY);
+        if (field == null || update == null || utility == null) return null;
+        String prepare = KnownSymbolHints.TWO_TASK_PREPARE_REPLACEMENT;
+        if (!has(utility, prepare, "Ljava/util/List;", "Landroid/content/Context;",
+                "Ljava/util/List;", "I", "I", "I", "Z", "Landroid/os/Bundle;")) return null;
+        PsCanvasSymbols.ReplacementMethods result = null;
+        for (DexClass candidate : classes) {
+            if (!candidate.name.startsWith(KnownSymbolHints.CANVAS_PACKAGE)) continue;
+            String animate = uniqueMethod(candidate, "V", view, intent, "I", "I", "I");
+            if (animate == null) continue;
+            if (result != null) return null;
+            result = new PsCanvasSymbols.ReplacementMethods(activity.name, field, update,
+                    candidate.name, animate, CONTAINER, utility.name, prepare, KnownSymbolHints.TWO_TASK_ENABLE_RECT,
+                    KnownSymbolHints.TWO_TASK_SET_RECT);
+        }
+        return result;
     }
 
     private static TwoTaskDragSaveMethods resolveDragSave(List<DexClass> classes, DexClass spring,

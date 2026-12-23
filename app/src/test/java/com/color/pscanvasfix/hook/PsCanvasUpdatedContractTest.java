@@ -42,6 +42,13 @@ public final class PsCanvasUpdatedContractTest {
         assertEquals("r2", symbols.role(Role.SAVED_SPLIT_LAYOUT).savedLayoutRestoreMethod);
         assertEquals("x", symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.eligible());
         assertEquals("q", symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.resizeMode());
+        var replacement = symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.replacement();
+        assertTrue("replacement contract must resolve", replacement != null);
+        assertEquals("n", replacement.animate());
+        assertEquals("h1", replacement.prepare());
+        assertEquals("y2", replacement.update());
+        assertEquals("t0", replacement.enableRect());
+        assertEquals("m0", replacement.setRect());
         var restore = symbols.role(Role.TWO_TASK_RESIZE_COMPAT).twoTaskResizeMethods.restore();
         assertTrue("compat saved-ratio contract must resolve", restore != null);
         assertEquals("M", restore.applyRatio());

@@ -31,6 +31,7 @@ public final class TrimTwoTaskResizeFeature {
     private TrimTwoTaskResizeFeature() {}
 
     public static void declareHooks(HookRegistry registry) {
+        ReplacementLayout.declare(registry);
         registry.declare(HOOK_ELIGIBILITY,
                 "two-task resize eligibility; after; compatible embedded tasks");
         registry.declare(HOOK_PAGE_CHANGE,
@@ -43,6 +44,9 @@ public final class TrimTwoTaskResizeFeature {
     public static void install(PackageLoadContext context, HookRuntime runtime,
                                HookRegistry registry, ReflectionAccess access,
                                RoleSymbol symbols, boolean enabled, String panoramaActive) {
+        ReplacementLayout.install(context, runtime, registry, access,
+                enabled && symbols != null && symbols.available() ? symbols.twoTaskResizeMethods : null,
+                panoramaActive);
         installRestore(context, runtime, registry, access,
                 enabled && symbols != null && symbols.available() ? symbols.twoTaskResizeMethods : null);
         if (!enabled || symbols == null || !symbols.available()
@@ -302,7 +306,20 @@ public final class TrimTwoTaskResizeFeature {
         ComponentName top = taskComponent(access, methods, task);
         if (top == null || (!isCompatibleTask(access, methods, task, top)
                 && !isReturningToTrimMain(access, methods, task, top, incoming))) return null;
+        Rect[] rects = adjustedPair(access, methods, container, panoramaActive);
+        if (rects == null) return null;
         Object adapter = access.callMethod(container, "getAdapter");
+        for (int index = 0; index < 2; index++) {
+            if (access.callMethod(adapter, "getItem", index) == task) return rects[index];
+        }
+        return null;
+    }
+
+    static Rect[] adjustedPair(ReflectionAccess access, TwoTaskResizeMethods methods,
+                               Object container, String panoramaActive) {
+        if (container == null) return null;
+        Object adapter = access.callMethod(container, "getAdapter");
+        if (adapter == null) return null;
         int count = (Integer) access.callMethod(adapter, "getCount");
         if (count != 2) return null;
         int layout = (Integer) access.callMethod(adapter, methods.adapterLayout());
@@ -311,20 +328,18 @@ public final class TrimTwoTaskResizeFeature {
         if (!normalPair(count, layout, active, SplitPolicyCompat.inTransition())) return null;
         var orientation = methods.orientation();
         Rect[] pair = new Rect[2];
-        Rect retained = null;
         for (int index = 0; index < 2; index++) {
             Object item = access.callMethod(adapter, "getItem", index);
             if (!Boolean.TRUE.equals(access.callMethod(item, orientation.hasCustomRect()))) return null;
             Object rect = access.callMethod(item, orientation.customRect());
             if (!(rect instanceof Rect) || ((Rect) rect).isEmpty()) return null;
             pair[index] = new Rect((Rect) rect);
-            if (item == task) retained = pair[index];
         }
         Object window = access.callMethod(container, "getWindowMetricsBounds");
         if (!(window instanceof Rect)) return null;
         Rect screen = (Rect) window;
         return fitsCurrentLayout(layout, screen.width(), screen.height(),
-                pair[0].width(), pair[0].height(), pair[1].width(), pair[1].height()) ? retained : null;
+                pair[0].width(), pair[0].height(), pair[1].width(), pair[1].height()) ? pair : null;
     }
 
     private static boolean isReturningToTrimMain(ReflectionAccess access, TwoTaskResizeMethods methods,

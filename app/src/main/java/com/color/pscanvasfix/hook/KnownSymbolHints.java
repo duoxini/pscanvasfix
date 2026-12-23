@@ -38,6 +38,9 @@ public final class KnownSymbolHints {
     static final String TWO_TASK_RESIZE_MODE = "q";
     static final String TWO_TASK_RESIZE_LAYOUT = "n";
     static final String TWO_TASK_CUSTOM_RECT_ENABLED = "J";
+    static final String TWO_TASK_PREPARE_REPLACEMENT = "h1";
+    static final String TWO_TASK_ENABLE_RECT = "t0";
+    static final String TWO_TASK_SET_RECT = "m0";
     static final String TWO_TASK_CUSTOM_RECT = "s";
     static final String TWO_TASK_DROP_UNSUPPORTED_RECT = "h";
     static final String TWO_TASK_APPLY_SAVED_RATIO = "M";
