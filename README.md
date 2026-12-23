@@ -12,6 +12,12 @@
 
 ![PsCanvas Classic 模块管理页](assets/readme/manager-v1.5.png)
 
+## v1.6.3 更新
+
+- 二分屏通过菜单替换应用时，保留当前分屏比例。
+- 修复管理页误报“需要重新打开多窗口”，返回管理页时刷新模块状态。
+- 飞牛 OS App 主界面在窄分屏下跟随用户的屏幕方向设置，需在 LSPosed 中额外勾选飞牛（`com.trim.app`）。
+
 ## 功能
 
 - 恢复经典三分屏宽画布，并同步画布槽位、任务启动边界与实际窗口边界；
@@ -37,7 +43,7 @@
 
 1. 从 [Releases](https://github.com/duoxini/pscanvasfix/releases) 下载 APK；
 2. 安装或覆盖安装 `PsCanvas Classic`；
-3. 在 LSPosed 中启用模块，作用域选择 `com.oplus.pscanvas`；
+3. 在 LSPosed 中启用模块，作用域选择 `com.oplus.pscanvas`。使用飞牛窄分屏方向修复时，同时勾选飞牛（`com.trim.app`）；
 4. 模块启用后，打开系统分屏即可生效。
 
 > GitHub 自动生成的 `Source code.zip` 与 `Source code.tar.gz` 是源码归档，不是安装包。
