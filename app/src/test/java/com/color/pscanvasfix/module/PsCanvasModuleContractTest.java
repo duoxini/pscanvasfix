@@ -28,6 +28,7 @@ public final class PsCanvasModuleContractTest {
         assertTrue(source.contains("!TARGET_PACKAGE.equals(packageName)"));
         assertTrue(source.contains("!targetProcess.equals(processName)"));
         assertTrue(source.contains("installStarted.compareAndSet(false, true)"));
+        assertTrue(source.contains("FnOsMainOrientationFeature.install(new HookRuntime(this));"));
         assertTrue(source.contains("param.getClassLoader()"));
         assertTrue(source.contains("getRemotePreferences(ModulePreferences.PREFERENCES_NAME)"));
         assertTrue(source.contains("readPreferenceSnapshot()"));
@@ -39,7 +40,7 @@ public final class PsCanvasModuleContractTest {
     public void modernMetadataAndDependencyReplaceLegacySurfaces() throws IOException {
         assertEquals("com.color.pscanvasfix.module.PsCanvasModule\n",
                 normalized("app/src/main/resources/META-INF/xposed/java_init.list"));
-        assertEquals("com.oplus.pscanvas\n",
+        assertEquals("com.oplus.pscanvas\ncom.trim.app\n",
                 normalized("app/src/main/resources/META-INF/xposed/scope.list"));
         assertEquals("minApiVersion=102\ntargetApiVersion=102\nstaticScope=false\n"
                         + "exceptionMode=protective\nautoHotReload=false\n",

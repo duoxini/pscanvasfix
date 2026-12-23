@@ -4,6 +4,7 @@ import android.content.pm.ApplicationInfo;
 
 import com.color.pscanvasfix.compat.PsCanvasLog;
 import com.color.pscanvasfix.config.ModulePreferences;
+import com.color.pscanvasfix.feature.orientation.FnOsMainOrientationFeature;
 import com.color.pscanvasfix.hook.PsCanvasHooks;
 import com.color.pscanvasfix.runtime.HookRuntime;
 import com.color.pscanvasfix.runtime.ModernXposedLogSink;
@@ -13,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.github.libxposed.api.XposedModule;
 
-/** Modern libxposed lifecycle entry for the PsCanvas target process. */
+/** Modern libxposed lifecycle entry for the module's supported processes. */
 public final class PsCanvasModule extends XposedModule {
     private static final String TARGET_PACKAGE = "com.oplus.pscanvas";
 
@@ -42,11 +43,16 @@ public final class PsCanvasModule extends XposedModule {
             return;
         }
         String targetProcess = appInfo.processName == null ? packageName : appInfo.processName;
-        if (!TARGET_PACKAGE.equals(packageName) || !targetProcess.equals(processName)) {
+        boolean fnOs = FnOsMainOrientationFeature.PACKAGE_NAME.equals(packageName);
+        if ((!TARGET_PACKAGE.equals(packageName) && !fnOs) || !targetProcess.equals(processName)) {
             return;
         }
         if (!installStarted.compareAndSet(false, true)) {
             PsCanvasLog.w("package ready ignored: hooks already installed or installing");
+            return;
+        }
+        if (fnOs) {
+            FnOsMainOrientationFeature.install(new HookRuntime(this));
             return;
         }
         ModulePreferences.Snapshot preferences = readPreferenceSnapshot();
