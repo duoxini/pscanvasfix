@@ -54,6 +54,6 @@
 
 ## 许可证
 
-本项目中由 duoxini 持有版权或有权授权的代码、文档和素材采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。第 2 条排除 Anthropic 等主体，并保留独立用户为自身目的选择工具的权利。
+本项目中由 duoxini 持有版权或有权授权的代码、文档和素材采用 [MIT + No Capture（MITNC-1.1）](LICENSE)，属于源码可见许可，排除条款按行为适用。条款见[上游 v1.1 原文](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)。已发布版本继续适用其发布时的许可。
 
 第三方组件继续适用各自的许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。
